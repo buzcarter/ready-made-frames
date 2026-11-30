@@ -1,0 +1,9 @@
+# Cloudflare Pages project. Build with `npm run build`; output goes to dist/.
+name = "ready-made-frames"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# STL files live in R2 and are served at /models/* by functions/models/[[path]].js.
+[[r2_buckets]]
+binding = "MODELS"
+bucket_name = "ready-made-frames-models"
