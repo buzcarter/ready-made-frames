@@ -2,8 +2,14 @@
   "name": "ready-made-picture-frames",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node scripts/serve.mjs",
-    "build": "node scripts/build-manifest.mjs"
+    "build": "node scripts/build.mjs --target cloudflare",
+    "build:github": "node scripts/build.mjs --target github",
+    "preview": "node scripts/serve.mjs --dist",
+    "sync-models": "node scripts/sync-models.mjs"
   }
 }

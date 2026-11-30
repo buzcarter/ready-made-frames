@@ -53,7 +53,7 @@ Each page lists the frame's overall size, depth and triangle count, and has a **
 
 ### Running locally
 
-You need Node 18 or newer. There's nothing to install.
+You need Node 20 or newer. There's nothing to install.
 
 ```bash
 npm start
@@ -63,13 +63,67 @@ Then open http://localhost:5317. Set `PORT` to use a different port.
 
 The server rebuilds the catalogue from the `images/` and `models/` folders on every request to `/frames.json`. Drop in new files and refresh the page.
 
-### Static hosting
+### Publishing
+
+The site is published in two places. Both are plain static builds in `dist/`.
+
+| | Cloudflare Pages (full site) | GitHub Pages (demo) |
+| --- | --- | --- |
+| Build | `npm run build` | `npm run build:github` |
+| STL files | Served from R2 at `/models/*` | Copied into `dist/models/` |
+| Models listed | Local files plus everything in `models.lock.json` | Only the STLs committed to git |
+| File size limit | None for STLs (images and code: 25 MiB) | 100 MiB per file |
+| Deploys | When Cloudflare sees a push to `main` | GitHub Action on every push to `main` |
+
+To check a build before publishing:
 
 ```bash
-npm run build
+npm run build && npm run preview
 ```
 
-This writes `frames.json` to the project root. After that, any static file server (GitHub Pages, Netlify, S3) can host the folder as it is. `frames.json` is git-ignored because it's generated.
+The preview runs at http://localhost:5318. It serves `dist/` exactly as built and fills in `/models/*` from your local `models/` folder in place of R2.
+
+### STL files and R2
+
+New STLs are not committed to git: `.gitignore` excludes `models/*.stl`. The two demo models that were already committed stay in the repo and power the GitHub Pages demo.
+
+The full site keeps its STLs in a Cloudflare R2 bucket. A Pages Function, [functions/models/[[path]].js](functions/models/[[path]].js), serves them at `/models/<file>` on the site's own address. That means no extra domain and no CORS setup. Downloads, resumable range requests and browser caching all work.
+
+To publish new or changed models:
+
+```bash
+npm run sync-models
+```
+
+This uploads every STL in `models/` that has changed since the last sync. It then records each file's size and checksum in `models.lock.json`. **Commit `models.lock.json`**: the Cloudflare build uses it to list models that aren't in git. Add `-- --dry-run` to see what would upload, or `-- --force` to upload everything again.
+
+### Cloudflare setup (once)
+
+1. Log in to Cloudflare from this machine:
+
+   ```bash
+   npx wrangler login
+   ```
+
+2. Create the bucket named in [wrangler.toml](wrangler.toml):
+
+   ```bash
+   npx wrangler r2 bucket create ready-made-frames-models
+   ```
+
+3. Upload the models with `npm run sync-models`, then commit `models.lock.json`.
+
+4. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git**. Choose this repository and set:
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist`
+
+   The `MODELS` R2 binding comes from `wrangler.toml`, so you don't set it in the dashboard.
+
+5. The site goes live at `ready-made-frames.pages.dev`. To use your own domain, open **Custom domains** in the Pages project.
+
+### GitHub Pages setup (once)
+
+In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions**. After that, [the workflow](.github/workflows/pages.yml) publishes the demo on every push to `main`, at `https://<user>.github.io/ready-made-frames/`.
 
 ### Adding designs
 
@@ -101,9 +155,14 @@ assets/app.js            Routing, the catalogue grid and the frame page
 assets/viewer.js         three.js viewer: STL loading, orientation, UVs, lighting, tools
 assets/finishes.js       Finish definitions and procedural texture painter
 assets/styles.css        All styles
-scripts/manifest.mjs     Scans images/ and models/ and builds the catalogue
-scripts/serve.mjs        Zero-dependency dev server
-scripts/build-manifest.mjs  Writes a static frames.json
+scripts/manifest.mjs     Scans images/ and models/ (and models.lock.json) and builds the catalogue
+scripts/serve.mjs        Zero-dependency dev server, and dist/ preview with --dist
+scripts/build.mjs        Builds dist/ for Cloudflare or GitHub Pages, and checks file sizes
+scripts/sync-models.mjs  Uploads changed STLs to R2 and updates models.lock.json
+functions/models/        Cloudflare Pages Function serving /models/* from R2
+wrangler.toml            Cloudflare Pages project and R2 binding
+models.lock.json         STLs uploaded to R2 (created by sync-models; commit it)
+.github/workflows/       GitHub Pages demo deploy
 docs/screenshots/        Images used in this README
 ```
 
@@ -123,4 +182,4 @@ There are none at build time. In the browser, three.js 0.170.0 is loaded from js
 
 ### Large files
 
-GitHub rejects files over 100 MB and warns above 50 MB. If carved models get that large, track `models/*.stl` with [Git LFS](https://git-lfs.com).
+STLs in R2 have no practical size limit; wrangler uploads files up to 300 MiB each. The build stops with an error if any file in `dist/` is too large for its host: 25 MiB on Cloudflare Pages, 100 MiB on GitHub.

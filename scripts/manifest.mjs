@@ -45,20 +45,34 @@ async function listDir(dir, exts) {
   return out;
 }
 
-async function readMeta() {
+async function readJSON(file, fallback) {
   try {
-    return JSON.parse(await readFile(path.join(ROOT, 'frames.meta.json'), 'utf8'));
+    return JSON.parse(await readFile(path.join(ROOT, file), 'utf8'));
   } catch {
-    return {};
+    return fallback;
   }
 }
 
-export async function buildManifest() {
-  const [images, models, meta] = await Promise.all([
+export const LOCK_FILE = 'models.lock.json';
+export const readLock = () => readJSON(LOCK_FILE, { files: {} });
+
+// includeLocked: also list models recorded in models.lock.json (uploaded to R2)
+// that aren't on disk — used for the Cloudflare build, where /models/* is served from R2.
+export async function buildManifest({ includeLocked = false } = {}) {
+  const [images, localModels, meta, lock] = await Promise.all([
     listDir('images', IMAGE_EXT),
     listDir('models', MODEL_EXT),
-    readMeta(),
+    readJSON('frames.meta.json', {}),
+    includeLocked ? readLock() : { files: {} },
   ]);
+  const models = [...localModels];
+  for (const [name, info] of Object.entries(lock.files || {})) {
+    if (models.some((m) => m.name === name)) continue;
+    const base = name.replace(/\.stl$/i, '');
+    const m = base.match(ID_RE);
+    if (!m) continue;
+    models.push({ name, base, id: m[1], rest: m[2] || '', bytes: info.bytes || 0, mtime: Date.parse(info.uploaded) || 0, src: `models/${encodeURIComponent(name)}` });
+  }
 
   const frames = new Map();
   const get = (id) => {
