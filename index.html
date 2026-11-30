@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ready-Made Frames</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Jost:wght@300;400;500&display=swap">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="promo">A catalogue of 3D-printable picture frames &nbsp;·&nbsp; preview every design in twenty finishes</div>
+    <div class="masthead">
+      <a class="wordmark" href="#/">ready-made <em>frames</em></a>
+    </div>
+    <nav class="mainnav" aria-label="Sections">
+      <a href="#/">All Frames</a>
+    </nav>
+  </header>
+
+  <main id="app" class="app"></main>
+
+  <footer class="site-footer">
+    <span class="wordmark small">ready-made <em>frames</em></span>
+    <span>Images in <code>images/</code> · models in <code>models/</code> · grouped by four-digit catalogue number</span>
+  </footer>
+
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>
